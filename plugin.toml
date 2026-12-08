@@ -1,0 +1,163 @@
+manifest_version = 2
+kotone = ">=0.2"
+bridge_api = 1
+id = "save-vault"
+name = "存档时间机"
+version = "0.2.0"
+description = "单机游戏存档自动快照、运行期写入边缘监听、坏档/空档/体积骤降异常检测与带防覆盖保险的 100% 可逆安全回滚"
+activation = "always"
+
+[[tools]]
+name = "save-vault.snapshot"
+title = "创建存档快照"
+description = "为指定已绑定的游戏立即创建一份压缩存档快照（支持自定义备注标签、分支名与保留数量），并自动校验文件数量与体积骤降异常。"
+effect = "local"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, required = ["gameId"], properties = { gameId = { type = "string", minLength = 1, maxLength = 64, description = "已绑定的游戏唯一标识（gameId）" }, label = { type = "string", maxLength = 120, description = "可选：快照备注标签（例如：Boss 战前、主线第 3 章）" }, branch = { type = "string", maxLength = 64, description = "可选：分支名称（例如：main、bad-end、challenge，默认 main）" }, maxKeep = { type = "integer", minimum = 1, maximum = 200, description = "可选：最多保留的快照数量上限，超出时优先清理最早的自动快照" } } }
+
+[[tools]]
+name = "save-vault.list"
+title = "查看存档快照"
+description = "查看已绑定游戏列表、实时监听状态、Ludusavi 可用状态、最近异常告警及各游戏的历史存档快照时间线。"
+effect = "read"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, properties = { gameId = { type = "string", maxLength = 64, description = "可选：仅查看指定 gameId 的绑定信息与快照列表" } } }
+
+[[tools]]
+name = "save-vault.restore"
+title = "回滚存档快照"
+description = "将指定游戏存档恢复到某一份历史快照。强制校验游戏进程未在运行，并在写入前自动先把当前存档备份为 pre_restore 保险快照，保证 100% 可逆。"
+effect = "local"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, required = ["gameId", "snapshotId"], properties = { gameId = { type = "string", minLength = 1, maxLength = 64, description = "已绑定的游戏唯一标识（gameId）" }, snapshotId = { type = "string", minLength = 1, maxLength = 96, description = "要恢复的目标快照 ID" } } }
+
+[[tools]]
+name = "save-vault.bind_path"
+title = "绑定游戏存档目录"
+description = "绑定或更新一款游戏的存档目录、显示名称、关联进程名（用于游戏运行中自动监听与回滚冲突校验）及自动监听开关。"
+effect = "local"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, required = ["gameId", "savePath"], properties = { gameId = { type = "string", minLength = 1, maxLength = 64, description = "游戏唯一标识（小写字母、数字、连字符或下划线，例如 elden-ring）" }, name = { type = "string", maxLength = 120, description = "可选：游戏显示名称（留空默认使用 gameId）" }, savePath = { type = "string", minLength = 1, maxLength = 512, description = "单机游戏本地存档目录的绝对路径" }, processName = { type = "string", maxLength = 128, description = "可选：游戏进程文件名（如 eldenring.exe），用于运行期监听与安全回滚锁" }, watchEnabled = { type = "boolean", description = "可选：是否在游戏运行期间自动监听该存档目录写入（默认 true）" } } }
+
+[[tools]]
+name = "save-vault.discover"
+title = "探测游戏存档路径"
+description = "扫描 Windows 常见存档目录（Saved Games、AppData、Documents/My Games）并结合可选外部 Ludusavi 工具探测候选单机游戏存档路径。"
+effect = "read"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, properties = { query = { type = "string", maxLength = 128, description = "可选：按游戏名或目录关键词过滤候选结果" } } }
+
+[[events]]
+name = "save-vault.autosaved"
+label = "存档已自动快照"
+schema = { type = "object", properties = { gameId = { type = "string", description = "游戏唯一标识" }, gameName = { type = "string", description = "游戏显示名称" }, snapshotId = { type = "string", description = "新生成的自动快照 ID" }, fileCount = { type = "integer", description = "本次归档的文件数量" }, totalBytes = { type = "integer", description = "本次存档原始总字节数" }, anomaly = { type = "boolean", description = "本次快照是否检测到异常" } }, required = ["gameId", "gameName", "snapshotId", "fileCount", "totalBytes", "anomaly"] }
+
+[[events]]
+name = "save-vault.snapshot_created"
+label = "已创建存档快照"
+schema = { type = "object", properties = { gameId = { type = "string", description = "游戏唯一标识" }, gameName = { type = "string", description = "游戏显示名称" }, snapshotId = { type = "string", description = "新生成的快照 ID" }, kind = { type = "string", description = "快照类型（manual / auto / pre_restore）" }, label = { type = "string", description = "快照备注标签" }, branch = { type = "string", description = "快照分支名称" }, fileCount = { type = "integer", description = "归档的文件数量" }, totalBytes = { type = "integer", description = "存档原始总字节数" } }, required = ["gameId", "gameName", "snapshotId", "kind", "label", "branch", "fileCount", "totalBytes"] }
+
+[[events]]
+name = "save-vault.anomaly"
+label = "检测到存档异常"
+schema = { type = "object", properties = { gameId = { type = "string", description = "游戏唯一标识" }, gameName = { type = "string", description = "游戏显示名称" }, snapshotId = { type = "string", description = "触发异常告警的快照 ID" }, previousBytes = { type = "integer", description = "上一份健康快照的原始总字节数" }, currentBytes = { type = "integer", description = "本次快照的原始总字节数" }, dropPercent = { type = "integer", description = "存档体积下降百分比（0-100）" }, reason = { type = "string", description = "异常判定原因说明" } }, required = ["gameId", "gameName", "snapshotId", "previousBytes", "currentBytes", "dropPercent", "reason"] }
+
+[state]
+schema = { type = "object", properties = { boundGamesCount = { type = "integer", description = "已绑定的游戏存档数量" }, totalSnapshots = { type = "integer", description = "保险库中保存的历史快照总数" }, watchingGames = { type = "integer", description = "当前正在监听写入的游戏数量" }, ludusaviAvailable = { type = "boolean", description = "可选外部 Ludusavi 工具是否可用" }, lastSnapshotAt = { type = ["string", "null"], description = "最近一次创建快照的时间（RFC3339）" }, lastAnomaly = { type = ["object", "null"], description = "最近一次检测到的存档异常摘要", properties = { gameId = { type = "string" }, gameName = { type = "string" }, snapshotId = { type = "string" }, previousBytes = { type = "integer" }, currentBytes = { type = "integer" }, dropPercent = { type = "integer" }, reason = { type = "string" }, detectedAt = { type = "string" } } }, games = { type = "array", description = "已绑定游戏及其最新快照状态列表", items = { type = "object", properties = { gameId = { type = "string", description = "游戏唯一标识" }, name = { type = "string", description = "游戏显示名称" }, savePath = { type = "string", description = "绑定的存档目录" }, processName = { type = "string", description = "关联的游戏进程名" }, watchEnabled = { type = "boolean", description = "是否开启自动监听" }, watching = { type = "boolean", description = "当前是否正在监听目录写入" }, processRunning = { type = "boolean", description = "关联游戏进程当前是否在运行" }, snapshotCount = { type = "integer", description = "该游戏的历史快照总数" }, latestSnapshotId = { type = ["string", "null"], description = "最新快照 ID" }, latestSnapshotAt = { type = ["string", "null"], description = "最新快照时间（RFC3339）" }, latestBytes = { type = "integer", description = "最新快照原始总字节数" }, hasAnomaly = { type = "boolean", description = "最新快照或历史中是否存在未处理的异常告警" } }, required = ["gameId", "name", "savePath", "processName", "watchEnabled", "watching", "processRunning", "snapshotCount", "latestBytes", "hasAnomaly"] } } } }
+
+[[pages]]
+uri = "ui://save-vault/home"
+title = "存档时间机"
+
+[settings]
+version = 1
+
+[[settings.groups]]
+id = "backup"
+label = "快照与异常检测"
+
+[[settings.groups]]
+id = "watcher"
+label = "运行期监听"
+
+[[settings.groups]]
+id = "discovery"
+label = "存档探测扩展"
+
+[[settings.fields]]
+id = "max_snapshots_per_game"
+type = "number"
+label = "单游戏保留快照上限"
+description = "每个游戏保留的快照数量上限；超出后优先清理最早的自动快照，手动快照与回滚前保险快照会尽量保留"
+default = 20
+min = 3
+max = 200
+group = "backup"
+tags = ["快照", "保留", "上限"]
+
+[[settings.fields]]
+id = "debounce_seconds"
+type = "number"
+label = "写入防抖冷却（秒）"
+description = "游戏运行期间检测到存档文件写入后，等待多少秒无新写入再生成自动快照（调大可避免连续存盘频繁打包）"
+default = 4
+min = 1
+max = 60
+group = "watcher"
+tags = ["防抖", "监听", "冷却"]
+
+[[settings.fields]]
+id = "anomaly_drop_percent"
+type = "number"
+label = "体积骤降告警阈值（%）"
+description = "与上一份健康快照相比，存档总字节数下降超过该百分比或目录变空时标记为异常并触发告警"
+default = 50
+min = 10
+max = 95
+group = "backup"
+tags = ["异常", "坏档", "阈值"]
+
+[[settings.fields]]
+id = "watch_on_game_run"
+type = "boolean"
+label = "仅游戏运行时自动监听"
+description = "开启后仅当关联的游戏进程正在运行时才挂载 ReadDirectoryChangesW 目录监听，游戏退出后自动卸载零后台开销"
+default = true
+group = "watcher"
+tags = ["监听", "性能", "进程"]
+
+[[settings.fields]]
+id = "enable_ludusavi"
+type = "boolean"
+label = "启用 Ludusavi 存档库探测"
+description = "若本机安装有可选 MIT 开源工具 ludusavi.exe，在执行 save-vault.discover 时调用其识别更多游戏的官方存档路径"
+default = true
+group = "discovery"
+tags = ["Ludusavi", "探测", "路径"]
+
+[[settings.fields]]
+id = "ludusavi_path"
+type = "file"
+label = "Ludusavi 可执行文件路径"
+description = "可选：手动指定 ludusavi.exe 文件路径；留空时自动检查插件 bin 目录与系统 PATH"
+default = ""
+common = false
+group = "discovery"
+tags = ["Ludusavi", "路径"]
+
+[declares]
+spawn = ["ludusavi.exe"]
+files = ["用户绑定的单机游戏存档目录"]
+
+[[notices]]
+id = "safe-restore-guardrails"
+title = "本地压缩备份与 100% 可逆回滚说明"
+body = "所有存档快照均压缩保存在本地插件数据目录中，并通过 SHA-256 校验完整性。执行回滚时会强制校验游戏进程未在运行，且在覆盖前自动创建 pre_restore 保险快照，防止误操作导致进度丢失或平台同步覆盖。"
+
+[[notices]]
+id = "ludusavi-mit-isolation"
+title = "可选 Ludusavi (MIT) 子进程隔离说明"
+body = "本插件采用 MIT 许可纯用户态实现，不使用任何内核驱动，不读取游戏内存或注入进程。仅在启用探测扩展且本机提供外部工具 ludusavi.exe（MIT 许可）时，插件才以隔离只读子进程调用（10 秒超时）；缺失时自动使用内置纯 Rust Windows 存档扫描器。"
+
+[i18n]
+default = "zh-CN"

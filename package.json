@@ -1,0 +1,25 @@
+{
+  "name": "@kotone-plugins/save-vault",
+  "version": "0.2.0",
+  "description": "单机游戏存档自动快照、运行期写入边缘监听、坏档/空档/体积骤降异常检测与带防覆盖保险的 100% 可逆安全回滚",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/l1veIn/kotone-plugin-save-vault.git"
+  },
+  "kotone": {
+    "id": "save-vault",
+    "command": "kotone-plugin-save-vault.exe",
+    "args": []
+  },
+  "files": [
+    "plugin.toml",
+    "README.md",
+    "LICENSE",
+    "messages",
+    "skills",
+    "automations",
+    "app",
+    "kotone-plugin-save-vault.exe"
+  ]
+}

@@ -1,0 +1,7 @@
+/target/
+/.pack-stage/
+/.pack-out/
+*.zip
+*.sha256
+*.tgz
+*.exe
